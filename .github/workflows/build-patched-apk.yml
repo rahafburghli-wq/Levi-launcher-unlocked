@@ -1,0 +1,125 @@
+name: Build patched LeviLauncher APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-patched-apk.yml"
+      - "scripts/patch_smali.py"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout release wrapper
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android signing tools
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android Build Tools
+        run: |
+          sdkmanager "build-tools;36.0.0"
+          yes | sdkmanager --licenses
+
+      - name: Download Apktool 3.0.3
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar" \
+            -o "$RUNNER_TEMP/apktool.jar"
+          printf '%s  %s\n' \
+            'dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423' \
+            "$RUNNER_TEMP/apktool.jar" | sha256sum --check
+
+      - name: Download and verify official LeviLauncher 1.7.7 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 \
+            "https://github.com/LiteLDev/LeviLauncher-Android/releases/download/v1.7.7/LeviLauncher-v1.7.7-release.apk" \
+            -o "$RUNNER_TEMP/upstream.apk"
+          printf '%s  %s\n' \
+            '74119496d595c29af4f132615b52748e4fe7ae4e61aef165c41c50fc4437444c' \
+            "$RUNNER_TEMP/upstream.apk" | sha256sum --check
+
+      - name: Decode, patch and rebuild APK
+        run: |
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f -r \
+            "$RUNNER_TEMP/upstream.apk" \
+            -o "$RUNNER_TEMP/decoded"
+          python3 scripts/patch_smali.py "$RUNNER_TEMP/decoded"
+          java -jar "$RUNNER_TEMP/apktool.jar" b \
+            "$RUNNER_TEMP/decoded" \
+            -o "$RUNNER_TEMP/unsigned.apk"
+
+      - name: Zipalign and sign patched APK
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          KEYSTORE="$RUNNER_TEMP/levilauncher-one-off.jks"
+          STORE_PASS="$(openssl rand -hex 24)"
+          ALIAS="levilauncher-unlocked"
+
+          keytool -genkeypair -noprompt -v \
+            -keystore "$KEYSTORE" \
+            -storepass "$STORE_PASS" \
+            -keypass "$STORE_PASS" \
+            -alias "$ALIAS" \
+            -keyalg RSA -keysize 3072 -validity 10000 \
+            -dname "CN=LeviLauncher Unlocked Build"
+
+          "$BUILD_TOOLS/zipalign" -f -v 4 \
+            "$RUNNER_TEMP/unsigned.apk" \
+            "$RUNNER_TEMP/aligned.apk"
+
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "$KEYSTORE" \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$STORE_PASS" \
+            --key-pass "pass:$STORE_PASS" \
+            --out "$RUNNER_TEMP/LeviLauncher-v1.7.7-no-play-store-check.apk" \
+            "$RUNNER_TEMP/aligned.apk"
+
+          "$BUILD_TOOLS/apksigner" verify --verbose --print-certs \
+            "$RUNNER_TEMP/LeviLauncher-v1.7.7-no-play-store-check.apk"
+
+      - name: Copy final APK into release workspace
+        run: |
+          cp "$RUNNER_TEMP/LeviLauncher-v1.7.7-no-play-store-check.apk" \
+            "$GITHUB_WORKSPACE/LeviLauncher-v1.7.7-no-play-store-check.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LeviLauncher-v1.7.7-no-play-store-check
+          path: LeviLauncher-v1.7.7-no-play-store-check.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.7.7-no-play-store-check
+          name: LeviLauncher v1.7.7 — no Google Play installer requirement
+          body: |
+            Custom LeviLauncher Android 1.7.7 build.
+
+            - Minecraft must still be installed.
+            - The launch gate checks package presence, not whether Google Play installed Minecraft.
+            - If Minecraft is missing, the existing “Minecraft not installed” dialog is shown.
+            - The separate store and purchase interfaces are unchanged.
+
+            The source APK was verified against the official v1.7.7 SHA-256. The patched APK is signed with a new one-off key because the original signing private key was not supplied. Back up launcher data, uninstall the official signed copy, then install this APK.
+          files: LeviLauncher-v1.7.7-no-play-store-check.apk
