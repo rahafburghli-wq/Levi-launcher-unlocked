@@ -24,3 +24,5 @@ The workflow signs the patched APK with a new build key because the original sig
 ## Build
 
 GitHub Actions downloads and hash-verifies the official APK, decodes its DEX with Apktool, applies `scripts/patch_smali.py`, rebuilds and signs the APK, then publishes a GitHub Release.
+
+Build workflow configuration updated for current Android SDK command-line tools.
