@@ -42,7 +42,7 @@ jobs:
           curl -fL --retry 3 \
             "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar" \
             -o "$RUNNER_TEMP/apktool.jar"
-          printf '%s  %s\\n' \
+          printf '%s  %s\n' \
             'dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423' \
             "$RUNNER_TEMP/apktool.jar" | sha256sum --check
 
@@ -52,7 +52,7 @@ jobs:
           curl -fL --retry 3 \
             "https://github.com/LiteLDev/LeviLauncher-Android/releases/download/v1.7.8/LeviLauncher-v1.7.8-release.apk" \
             -o "$RUNNER_TEMP/upstream.apk"
-          printf '%s  %s\\n' \
+          printf '%s  %s\n' \
             'd73f95e3bf06e6c97e508a1de4780f8776ee816af5610a7b40a13013aaa593d0' \
             "$RUNNER_TEMP/upstream.apk" | sha256sum --check
 
