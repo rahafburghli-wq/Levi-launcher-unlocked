@@ -42,18 +42,18 @@ jobs:
           curl -fL --retry 3 \
             "https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar" \
             -o "$RUNNER_TEMP/apktool.jar"
-          printf '%s  %s\n' \
+          printf '%s  %s\\n' \
             'dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423' \
             "$RUNNER_TEMP/apktool.jar" | sha256sum --check
 
-      - name: Download and verify official LeviLauncher 1.7.7 APK
+      - name: Download and verify official LeviLauncher 1.7.8 APK
         run: |
           set -euo pipefail
           curl -fL --retry 3 \
-            "https://github.com/LiteLDev/LeviLauncher-Android/releases/download/v1.7.7/LeviLauncher-v1.7.7-release.apk" \
+            "https://github.com/LiteLDev/LeviLauncher-Android/releases/download/v1.7.8/LeviLauncher-v1.7.8-release.apk" \
             -o "$RUNNER_TEMP/upstream.apk"
-          printf '%s  %s\n' \
-            '74119496d595c29af4f132615b52748e4fe7ae4e61aef165c41c50fc4437444c' \
+          printf '%s  %s\\n' \
+            'd73f95e3bf06e6c97e508a1de4780f8776ee816af5610a7b40a13013aaa593d0' \
             "$RUNNER_TEMP/upstream.apk" | sha256sum --check
 
       - name: Decode, patch and rebuild APK
@@ -92,36 +92,46 @@ jobs:
             --ks-key-alias "$ALIAS" \
             --ks-pass "pass:$STORE_PASS" \
             --key-pass "pass:$STORE_PASS" \
-            --out "$RUNNER_TEMP/LeviLauncher-v1.7.7-no-play-store-check.apk" \
+            --out "$RUNNER_TEMP/LeviLauncher-v1.7.8-no-play-store-check.apk" \
             "$RUNNER_TEMP/aligned.apk"
 
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs \
-            "$RUNNER_TEMP/LeviLauncher-v1.7.7-no-play-store-check.apk"
+            "$RUNNER_TEMP/LeviLauncher-v1.7.8-no-play-store-check.apk"
 
       - name: Copy final APK into release workspace
         run: |
-          cp "$RUNNER_TEMP/LeviLauncher-v1.7.7-no-play-store-check.apk" \
-            "$GITHUB_WORKSPACE/LeviLauncher-v1.7.7-no-play-store-check.apk"
+          cp "$RUNNER_TEMP/LeviLauncher-v1.7.8-no-play-store-check.apk" \
+            "$GITHUB_WORKSPACE/LeviLauncher-v1.7.8-no-play-store-check.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: LeviLauncher-v1.7.7-no-play-store-check
-          path: LeviLauncher-v1.7.7-no-play-store-check.apk
+          name: LeviLauncher-v1.7.8-no-play-store-check
+          path: LeviLauncher-v1.7.8-no-play-store-check.apk
           if-no-files-found: error
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.7.7-no-play-store-check
-          name: LeviLauncher v1.7.7 — no Google Play installer requirement
+          tag_name: v1.7.8-no-play-store-check
+          name: LeviLauncher v1.7.8 — no Google Play installer requirement
           body: |
-            Custom LeviLauncher Android 1.7.7 build.
+            Custom LeviLauncher Android 1.7.8 build.
 
             - Minecraft must still be installed.
             - The launch gate checks package presence, not whether Google Play installed Minecraft.
             - If Minecraft is missing, the existing “Minecraft not installed” dialog is shown.
             - The separate store and purchase interfaces are unchanged.
+            - Includes the upstream 1.7.8 rollback for content import issues.
 
-            The source APK was verified against the official v1.7.7 SHA-256. The patched APK is signed with a new one-off key because the original signing private key was not supplied. Back up launcher data, uninstall the official signed copy, then install this APK.
-          files: LeviLauncher-v1.7.7-no-play-store-check.apk
+            The source APK was verified against the official v1.7.8 SHA-256. The patched APK is signed with a new one-off key because the original signing private key was not supplied. Back up launcher data before replacing an earlier installation.
+
+          files: LeviLauncher-v1.7.8-no-play-store-check.apk
+
+      - name: Remove superseded v1.7.7 APK from its release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete-asset v1.7.7-no-play-store-check \
+            LeviLauncher-v1.7.7-no-play-store-check.apk \
+            --yes --repo "$GITHUB_REPOSITORY"

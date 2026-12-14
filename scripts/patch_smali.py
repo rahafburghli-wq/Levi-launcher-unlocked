@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Apply the narrow v1.7.7 launch-gate patch to an Apktool-decoded APK."""
+"""Apply the focused v1.7.8 launch-gate patch to an Apktool-decoded APK."""
 from __future__ import annotations
 
 import sys
@@ -47,7 +47,10 @@ def main() -> None:
     if text.count(old_dialog) != 1:
         fail(f"expected one Play Store warning dialog call in {launcher_path}, found {text.count(old_dialog)}")
 
-    # Keep the launch guard, but verify package presence instead of installer provenance.
+    # Retain the launch guard while checking that Minecraft is installed,
+    # rather than checking which installer supplied the Minecraft package.
+    # This also leaves the v1.7.8 SKIP_PLAY_STORE_CHECK flag and unrelated
+    # store/purchase screens untouched.
     text = text.replace(old_check, new_check, 1)
     text = text.replace(old_dialog, new_dialog, 1)
 
