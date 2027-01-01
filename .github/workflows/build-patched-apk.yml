@@ -56,10 +56,11 @@ jobs:
             'd73f95e3bf06e6c97e508a1de4780f8776ee816af5610a7b40a13013aaa593d0' \
             "$RUNNER_TEMP/upstream.apk" | sha256sum --check
 
-      - name: Decode, patch and rebuild APK
+      - name: Decode, patch manifest and DEX, and rebuild APK
         run: |
           set -euo pipefail
-          java -jar "$RUNNER_TEMP/apktool.jar" d -f -r \
+          # Full decode is required so AndroidManifest.xml can be edited.
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f \
             "$RUNNER_TEMP/upstream.apk" \
             -o "$RUNNER_TEMP/decoded"
           python3 scripts/patch_smali.py "$RUNNER_TEMP/decoded"
@@ -92,30 +93,32 @@ jobs:
             --ks-key-alias "$ALIAS" \
             --ks-pass "pass:$STORE_PASS" \
             --key-pass "pass:$STORE_PASS" \
-            --out "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk" \
+            --out "$RUNNER_TEMP/LeviLauncher-v1.7.8-all-files-access.apk" \
             "$RUNNER_TEMP/aligned.apk"
 
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs \
-            "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk"
+            "$RUNNER_TEMP/LeviLauncher-v1.7.8-all-files-access.apk"
 
-      - name: Verify APK version metadata is still 1.7.8
+      - name: Verify version and All files access declaration
         run: |
           set -euo pipefail
           java -jar "$RUNNER_TEMP/apktool.jar" d -f -s \
-            "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk" \
-            -o "$RUNNER_TEMP/verify-version"
-          grep -Eq 'versionName:.*1\.7\.8' "$RUNNER_TEMP/verify-version/apktool.yml"
-          echo "Confirmed: app version remains 1.7.8"
+            "$RUNNER_TEMP/LeviLauncher-v1.7.8-all-files-access.apk" \
+            -o "$RUNNER_TEMP/verify-apk"
+          grep -Eq 'versionName:.*1\.7\.8' "$RUNNER_TEMP/verify-apk/apktool.yml"
+          grep -Fq 'android.permission.MANAGE_EXTERNAL_STORAGE' \
+            "$RUNNER_TEMP/verify-apk/AndroidManifest.xml"
+          echo "Confirmed: version is 1.7.8 and MANAGE_EXTERNAL_STORAGE is declared."
 
       - name: Copy APK into artifact workspace
         run: |
-          cp "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk" \
-            "$GITHUB_WORKSPACE/LeviLauncher-v1.7.8-storage-verified.apk"
+          cp "$RUNNER_TEMP/LeviLauncher-v1.7.8-all-files-access.apk" \
+            "$GITHUB_WORKSPACE/LeviLauncher-v1.7.8-all-files-access.apk"
 
       - name: Upload APK artifact (no GitHub Release)
         uses: actions/upload-artifact@v4
         with:
-          name: LeviLauncher-v1.7.8-storage-verified
-          path: LeviLauncher-v1.7.8-storage-verified.apk
+          name: LeviLauncher-v1.7.8-all-files-access
+          path: LeviLauncher-v1.7.8-all-files-access.apk
           if-no-files-found: error
           retention-days: 14

@@ -1,4 +1,4 @@
-# LeviLauncher Android 1.7.8 — storage verification build
+# LeviLauncher Android 1.7.8 — All files access build
 
 This repository produces a standalone custom APK from the exact official LeviLauncher Android v1.7.8 APK. The app version metadata remains **1.7.8**.
 
@@ -7,8 +7,9 @@ This repository produces a standalone custom APK from the exact official LeviLau
 - Minecraft must still be installed (com.mojang.minecraftpe).
 - The launch gate checks that Minecraft is installed, not whether Google Play installed it.
 - The separate store and purchase interfaces are not modified.
-- The Minecraft activity performs a real storage check against the directory supplied by LeviLauncher: create a temporary test file, write a byte, read it back, and delete it.
-- The storage check does not request Android's broad MANAGE_EXTERNAL_STORAGE / “All files access” permission.
+- The Minecraft activity verifies its own launcher-provided storage directory with a temporary write/read/delete test.
+- The Android manifest declares MANAGE_EXTERNAL_STORAGE. This makes the Android **All files access** switch available for LeviLauncher under Special app access. The user must still explicitly enable it in Android Settings.
+- Apollon's permission request can open the LeviLauncher-specific All files access settings page after this APK is installed.
 - The official 1.7.8 content-import rollback is retained.
 
 ## Source input
@@ -23,7 +24,7 @@ The provided v1.7.8 source archive is commit 50d3eb447d63e9665eb04de89e894fd3904
 
 ## Build and delivery
 
-GitHub Actions downloads and hash-verifies the official APK, decodes its DEX with Apktool, applies scripts/patch_smali.py, rebuilds, zipaligns and signs the APK, verifies the APK signature and verifies that versionName is still 1.7.8.
+GitHub Actions downloads and hash-verifies the official APK, decodes its manifest and DEX with Apktool, applies scripts/patch_smali.py, rebuilds, zipaligns and signs the APK, verifies the APK signature, and verifies that versionName is still 1.7.8 and MANAGE_EXTERNAL_STORAGE is present.
 
 The APK is uploaded only as a GitHub Actions workflow artifact for direct download. This workflow does not create a GitHub Release or change the app version number.
 

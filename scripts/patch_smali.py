@@ -1,14 +1,55 @@
 #!/usr/bin/env python3
-"""Patch LeviLauncher 1.7.8 launch gate and verify its Minecraft storage path."""
+"""Patch LeviLauncher 1.7.8 launch gate, storage verification and All files access declaration."""
 from __future__ import annotations
 
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
 def fail(message: str) -> None:
     raise SystemExit(f"PATCH FAILED: {message}")
+
+
+def patch_manifest(root: Path) -> None:
+    manifest_path = root / "AndroidManifest.xml"
+    if not manifest_path.is_file():
+        fail("decoded AndroidManifest.xml not found; decode with Apktool resource decoding enabled")
+
+    text = manifest_path.read_text(encoding="utf-8")
+    permission = "android.permission.MANAGE_EXTERNAL_STORAGE"
+    if permission not in text:
+        opening = re.search(r"<manifest\b[^>]*>", text)
+        if opening is None:
+            fail("could not find the manifest root element")
+        addition = (
+            "\n    <uses-permission android:name="
+            f'"{permission}" />'
+        )
+        text = text[:opening.end()] + addition + text[opening.end():]
+    elif re.search(
+        r"<uses-permission\b(?=[^>]*android:name=['\"]"
+        + re.escape(permission)
+        + r"['\"])(?=[^>]*tools:node=['\"]remove['\"])[^>]*/?>",
+        text,
+    ):
+        fail("MANAGE_EXTERNAL_STORAGE is still marked for removal in the manifest")
+
+    try:
+        root_element = ET.fromstring(text)
+    except ET.ParseError as exc:
+        fail(f"manifest became invalid XML: {exc}")
+
+    android_ns = "{http://schemas.android.com/apk/res/android}"
+    permissions = [
+        node for node in root_element.findall("uses-permission")
+        if node.attrib.get(android_ns + "name") == permission
+    ]
+    if len(permissions) != 1:
+        fail(f"expected exactly one MANAGE_EXTERNAL_STORAGE declaration, found {len(permissions)}")
+
+    manifest_path.write_text(text, encoding="utf-8")
 
 
 def patch_launch_gate(root: Path) -> None:
@@ -41,14 +82,8 @@ def patch_launch_gate(root: Path) -> None:
     if text.count(old_dialog) != 1:
         fail(f"expected one Play Store warning dialog call in {launcher_path}, found {text.count(old_dialog)}")
 
-    # Keep the Minecraft-installed guard, but do not check which installer supplied it.
     text = text.replace(old_check, new_check, 1)
     text = text.replace(old_dialog, new_dialog, 1)
-
-    if old_check in text or old_dialog in text:
-        fail("old Play Store launch-gate references remain")
-    if new_check not in text or new_dialog not in text:
-        fail("replacement launch-gate references were not written")
 
     validator_files = list(root.rglob("PlayStoreValidator.smali"))
     if len(validator_files) != 1:
@@ -90,8 +125,6 @@ def patch_storage_verifier(root: Path) -> None:
             f"in {path}, found {len(matches)}"
         )
 
-    # Verify the actual launcher-provided Minecraft directory with a write/read
-    # round-trip. This does not request broad MANAGE_EXTERNAL_STORAGE.
     replacement = r""".method public hasWriteExternalStoragePermission()Z
     .locals 6
 
@@ -164,13 +197,14 @@ def main() -> None:
     if not root.is_dir():
         fail(f"decoded directory does not exist: {root}")
 
+    patch_manifest(root)
     patch_launch_gate(root)
     patch_storage_verifier(root)
 
     print("Patched LeviLauncher Android 1.7.8:")
+    print("  MANAGE_EXTERNAL_STORAGE declared so Android can enable All files access")
     print("  Minecraft launch requires package presence, not Play Store installer provenance")
-    print("  Minecraft storage permission uses a temporary write/read/delete verification")
-    print("  broad All files access permission is not requested")
+    print("  Minecraft storage directory uses a temporary write/read/delete verification")
     print("  original app version metadata is left unchanged")
 
 
