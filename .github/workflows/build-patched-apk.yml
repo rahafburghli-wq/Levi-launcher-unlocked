@@ -11,13 +11,13 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout release wrapper
+      - name: Checkout source wrapper
         uses: actions/checkout@v4
 
       - name: Set up Java
@@ -92,46 +92,25 @@ jobs:
             --ks-key-alias "$ALIAS" \
             --ks-pass "pass:$STORE_PASS" \
             --key-pass "pass:$STORE_PASS" \
-            --out "$RUNNER_TEMP/LeviLauncher-v1.7.8-no-play-store-check.apk" \
+            --out "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk" \
             "$RUNNER_TEMP/aligned.apk"
 
           "$BUILD_TOOLS/apksigner" verify --verbose --print-certs \
-            "$RUNNER_TEMP/LeviLauncher-v1.7.8-no-play-store-check.apk"
+            "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk"
 
-      - name: Copy final APK into release workspace
+      - name: Verify APK version metadata is still 1.7.8
         run: |
-          cp "$RUNNER_TEMP/LeviLauncher-v1.7.8-no-play-store-check.apk" \
-            "$GITHUB_WORKSPACE/LeviLauncher-v1.7.8-no-play-store-check.apk"
+          set -euo pipefail
+          java -jar "$RUNNER_TEMP/apktool.jar" d -f -s \
+            "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk" \
+            -o "$RUNNER_TEMP/verify-version"
+          grep -Eq 'versionName="1\.7\.8"' "$RUNNER_TEMP/verify-version/apktool.yml"
+          echo "Confirmed: app version remains 1.7.8"
 
-      - name: Upload APK artifact
+      - name: Upload APK artifact (no GitHub Release)
         uses: actions/upload-artifact@v4
         with:
-          name: LeviLauncher-v1.7.8-no-play-store-check
-          path: LeviLauncher-v1.7.8-no-play-store-check.apk
+          name: LeviLauncher-v1.7.8-storage-verified
+          path: "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk"
           if-no-files-found: error
-
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v1.7.8-no-play-store-check
-          name: LeviLauncher v1.7.8 — no Google Play installer requirement
-          body: |
-            Custom LeviLauncher Android 1.7.8 build.
-
-            - Minecraft must still be installed.
-            - The launch gate checks package presence, not whether Google Play installed Minecraft.
-            - If Minecraft is missing, the existing “Minecraft not installed” dialog is shown.
-            - The separate store and purchase interfaces are unchanged.
-            - Includes the upstream 1.7.8 rollback for content import issues.
-
-            The source APK was verified against the official v1.7.8 SHA-256. The patched APK is signed with a new one-off key because the original signing private key was not supplied. Back up launcher data before replacing an earlier installation.
-
-          files: LeviLauncher-v1.7.8-no-play-store-check.apk
-
-      - name: Remove superseded v1.7.7 APK from its release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release delete-asset v1.7.7-no-play-store-check \
-            LeviLauncher-v1.7.7-no-play-store-check.apk \
-            --yes --repo "$GITHUB_REPOSITORY"
+          retention-days: 14

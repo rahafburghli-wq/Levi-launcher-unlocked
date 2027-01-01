@@ -1,33 +1,32 @@
-# LeviLauncher Android 1.7.8 — no Google Play installer requirement
+# LeviLauncher Android 1.7.8 — storage verification build
 
-This repository builds a focused custom build from the exact official LeviLauncher Android v1.7.8 APK.
+This repository produces a standalone custom APK from the exact official LeviLauncher Android v1.7.8 APK. The app version metadata remains **1.7.8**.
 
-## Patch
+## Included changes
 
-- Minecraft must still be installed (`com.mojang.minecraftpe`).
-- The launcher no longer requires Minecraft's installer to be Google Play (`com.android.vending`).
-- If Minecraft is missing, the launcher uses its existing “Minecraft not installed” dialog.
+- Minecraft must still be installed (com.mojang.minecraftpe).
+- The launch gate checks that Minecraft is installed, not whether Google Play installed it.
 - The separate store and purchase interfaces are not modified.
+- The Minecraft activity performs a real storage check against the directory supplied by LeviLauncher: create a temporary test file, write a byte, read it back, and delete it.
+- The storage check does not request Android's broad MANAGE_EXTERNAL_STORAGE / “All files access” permission.
 - The official 1.7.8 content-import rollback is retained.
 
 ## Source input
 
-Official v1.7.8 APK: `LeviLauncher-v1.7.8-release.apk`.
+Official v1.7.8 APK: LeviLauncher-v1.7.8-release.apk.
 
 SHA-256 verified against the official GitHub release asset:
 
-`d73f95e3bf06e6c97e508a1de4780f8776ee816af5610a7b40a13013aaa593d0`
+d73f95e3bf06e6c97e508a1de4780f8776ee816af5610a7b40a13013aaa593d0
 
-The provided v1.7.8 source archive is commit `50d3eb447d63e9665eb04de89e894fd39049664f`. Its launch code still performs the Play Store installer check. The patch changes only the launch-time check and the corresponding missing-Minecraft dialog.
+The provided v1.7.8 source archive is commit 50d3eb447d63e9665eb04de89e894fd39049664f.
 
-## Installation and signing warning
+## Build and delivery
 
-The official signing private key was not provided, so Android cannot treat this modified APK as an update signed by LeviMC. The earlier v1.7.7 custom APK was also signed with a temporary one-off key that was not retained. Therefore, a device that has that v1.7.7 custom APK installed must back up launcher data, uninstall it, and install this v1.7.8 custom APK.
+GitHub Actions downloads and hash-verifies the official APK, decodes its DEX with Apktool, applies scripts/patch_smali.py, rebuilds, zipaligns and signs the APK, verifies the APK signature and verifies that versionName is still 1.7.8.
 
-This workflow also creates a fresh one-off signing key for each build. Future custom builds will need a securely configured persistent signing key if they are to install as in-place updates. Do not publish a private signing key in this public repository.
+The APK is uploaded only as a GitHub Actions workflow artifact for direct download. This workflow does not create a GitHub Release or change the app version number.
 
-## Build
+## Signing note
 
-GitHub Actions downloads and hash-verifies the official APK, decodes its DEX with Apktool, applies `scripts/patch_smali.py`, rebuilds and signs the APK, then publishes a GitHub Release. After the new release is published, the previous v1.7.7 APK asset is removed from its release.
-
-The automated build uses Android platform-tools only; obsolete SDK tools packages are not requested.
+The official signing private key is not provided, so the rebuilt APK is signed with a fresh temporary key. Android may require uninstalling an earlier differently signed custom APK before installing this build. Back up launcher data before uninstalling.
