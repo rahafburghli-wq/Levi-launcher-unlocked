@@ -107,10 +107,15 @@ jobs:
           grep -Eq 'versionName:.*1\.7\.8' "$RUNNER_TEMP/verify-version/apktool.yml"
           echo "Confirmed: app version remains 1.7.8"
 
+      - name: Copy APK into artifact workspace
+        run: |
+          cp "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk" \
+            "$GITHUB_WORKSPACE/LeviLauncher-v1.7.8-storage-verified.apk"
+
       - name: Upload APK artifact (no GitHub Release)
         uses: actions/upload-artifact@v4
         with:
           name: LeviLauncher-v1.7.8-storage-verified
-          path: "$RUNNER_TEMP/LeviLauncher-v1.7.8-storage-verified.apk"
+          path: LeviLauncher-v1.7.8-storage-verified.apk
           if-no-files-found: error
           retention-days: 14
